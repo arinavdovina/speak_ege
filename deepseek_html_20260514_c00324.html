@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>ЕГЭ Английский — Конструктор промптов для устной части</title>
+    <!-- TailwindCSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM (production версии) -->
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.development.js"></script>
+    <!-- Babel для JSX в браузере -->
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { background: #fef7e6; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #e07c3c; border-radius: 10px; }
+        pre { font-family: 'Courier New', monospace; white-space: pre-wrap; word-break: break-word; }
+        button, .transition-all { transition: all 0.15s ease; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-amber-50 via-orange-50 to-red-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // ------------------- ГЕНЕРАТОР ПРОМПТА (ЕГЭ, красно-бежевое оформление) -------------------
+        const generatePrompt = (data) => {
+            const parts = [];
+            const levelMap = { A1: "Beginner (A1)", A2: "Elementary (A2)", B1: "Intermediate (B1)", B2: "Upper-Intermediate (B2) — рекомендуемый для ЕГЭ" };
+            const styleMap = {
+                detailed: "Be very detailed and explicit in all instructions.",
+                concise: "Keep instructions concise but clear.",
+                structured: "Use clear structured formatting with numbered lists and bullet points."
+            };
+            const imageStyleMap = {
+                clean: "Clean, professional look with white background, clear borders, black text. Use numbered circles.",
+                colorful: "Colorful, engaging design with warm red/beige pastel backgrounds, colored accents.",
+                minimalist: "Minimalist design — white space, minimal decorations, clean typography."
+            };
+            parts.push(`Создай изображение рабочего листа для устной части ЕГЭ по английскому языку (уровень ${data.studentLevel}, ${data.grade} класс).`);
+            parts.push(`ТЕМА: "${data.topic}"`);
+            if (data.vocabulary.trim()) parts.push(`ЛЕКСИКА: ${data.vocabulary}. Задания должны стимулировать использование этих слов.`);
+            if (data.grammar.trim()) parts.push(`ГРАММАТИКА: ${data.grammar}. Учащиеся должны естественно применять эти конструкции.`);
+            parts.push(styleMap[data.promptStyle]);
+            parts.push(imageStyleMap[data.imageStyle]);
+            parts.push(`\n=== СТРУКТУРА ЛИСТА ===\nЛист формата А4, портретная ориентация. Задания оформлены как в реальном экзамене ЕГЭ.`);
+            
+            if (data.task1.enabled) {
+                parts.push(`\n--- ЗАДАНИЕ 1 (Чтение вслух) ---`);
+                parts.push(`Кружок с цифрой "1". Инструкция: "Task 1. You are going to read the text aloud. You have 1.5 minutes to read it silently, then be ready to read it out loud."`);
+                parts.push(`Текст (${data.task1.textLength === "short" ? "8–10 предложений" : data.task1.textLength === "medium" ? "12–15 предложений" : "15–18 предложений"}) на тему "${data.task1.textTopic || data.topic}". Уровень B1-B2, информативный стиль.`);
+            }
+            if (data.task2.enabled) {
+                parts.push(`\n--- ЗАДАНИЕ 2 (Вопросы по объявлению) ---`);
+                parts.push(`Кружок "2". Инструкция: "Study the advertisement. You are considering ${data.task2.advertisementTopic || "посещение"} and you'd like to get more information. Ask 4 direct questions."`);
+                const qs = data.task2.questions.filter(q => q.trim());
+                const defaultQs = ["location", "opening hours", "price", "discounts for students"];
+                const finalQs = qs.length ? qs.slice(0,4) : defaultQs;
+                finalQs.forEach((q,i)=> parts.push(`${i+1}. ${q}`));
+                parts.push(`Справа — рекламный блок: "${data.task2.advertisementTopic || data.topic}", фото-заглушка.`);
+            }
+            if (data.task3.enabled) {
+                parts.push(`\n--- ЗАДАНИЕ 3 (Интервью) ---`);
+                parts.push(`Кружок "3". Инструкция: "You are going to give an interview. Answer 5 questions (2–3 sentences each, 40 seconds per answer)."`);
+                parts.push(`Ведущий: "Hello! It's ${data.task3.channelName || "Unified Exam Channel"}. Today we discuss ${data.task3.interviewTopic || data.topic}."`);
+                const iqs = data.task3.questions.filter(q=>q.trim());
+                const defaultInterview = [`Why is ${data.topic} important?`, `How often do you deal with ${data.topic}?`, `What do you like most about ${data.topic}?`, `What problems can arise?`, `What advice would you give?`];
+                (iqs.length ? iqs.slice(0,5) : defaultInterview).forEach((q,i)=> parts.push(`${i+1}. ${q}`));
+            }
+            if (data.task4.enabled) {
+                parts.push(`\n--- ЗАДАНИЕ 4 (Сравнение фото) ---`);
+                parts.push(`Кружок "4". Инструкция: "Imagine you are doing a project '${data.task4.projectTopic || data.topic}'. Leave a voice message comparing two photos."`);
+                const bullets = data.task4.bulletPoints.filter(b=>b.trim());
+                const defaultBullets = ["briefly describe both photos and note differences", "mention 1-2 advantages of each option", "mention 1-2 disadvantages", "express your preference and why"];
+                (bullets.length ? bullets.slice(0,4) : defaultBullets).forEach(b=> parts.push(`• ${b}`));
+                parts.push(`Внизу страницы: две фотографии (${data.task4.photo1Description || "фото 1"} и ${data.task4.photo2Description || "фото 2"}) в два столбца.`);
+            }
+            parts.push(`\n=== ТРЕБОВАНИЯ К ОФОРМЛЕНИЮ ===`);
+            parts.push(`- Бежево-красная гамма (мягкий кремовый фон, тёплые акценты)`);
+            parts.push(`- Номера заданий в заполненных кружках (①②③④)`);
+            parts.push(`- Чёткий шрифт, выравнивание по ширине`);
+            parts.push(`- Отсутствие водяных знаков, логотипов, лишнего текста`);
+            if (data.additionalRequirements.trim()) parts.push(`\nДОПОЛНИТЕЛЬНО: ${data.additionalRequirements}`);
+            return parts.join("\n");
+        };
+
+        // ------------------- КОМПОНЕНТ КАРТОЧКИ ЗАДАНИЯ (универсальный) -------------------
+        const TaskCard = ({ number, title, description, enabled, onToggle, color, children }) => {
+            const colorMap = {
+                blue: { circle: "bg-blue-600", border: "border-blue-200", bg: "bg-blue-600" },
+                green: { circle: "bg-green-600", border: "border-green-200", bg: "bg-green-600" },
+                orange: { circle: "bg-orange-500", border: "border-orange-200", bg: "bg-orange-500" },
+                purple: { circle: "bg-purple-600", border: "border-purple-200", bg: "bg-purple-600" },
+                red: { circle: "bg-red-600", border: "border-red-200", bg: "bg-red-600" },
+                amber: { circle: "bg-amber-600", border: "border-amber-200", bg: "bg-amber-600" }
+            };
+            const cols = colorMap[color] || colorMap.red;
+            return (
+                <div className={`bg-white rounded-2xl shadow-sm border-2 transition-all ${enabled ? cols.border : "border-gray-100"} overflow-hidden`}>
+                    <div className="px-6 py-4 flex items-center justify-between bg-gray-50/50">
+                        <div className="flex items-center gap-3">
+                            <div className={`w-9 h-9 rounded-full ${enabled ? cols.circle : "bg-gray-300"} text-white flex items-center justify-center font-bold text-sm`}>{number}</div>
+                            <div>
+                                <h3 className="font-bold text-gray-800 text-sm">Task {number}: {title}</h3>
+                                <p className="text-xs text-gray-500">{description}</p>
+                            </div>
+                        </div>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                            <span className="text-xs text-gray-500">{enabled ? "Включено" : "Отключено"}</span>
+                            <div className={`w-11 h-6 rounded-full transition-colors relative ${enabled ? cols.bg : "bg-gray-300"}`} onClick={() => onToggle(!enabled)}>
+                                <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-transform ${enabled ? "translate-x-6" : "translate-x-1"}`} />
+                            </div>
+                        </label>
+                    </div>
+                    {enabled && <div className="p-6">{children}</div>}
+                </div>
+            );
+        };
+
+        // ---------- СЕКЦИИ ЗАДАНИЙ ----------
+        const Task1Section = ({ config, onChange }) => {
+            const update = (key, val) => onChange({ ...config, [key]: val });
+            return (
+                <TaskCard number={1} title="Чтение вслух" description="Студент читает текст вслух (1.5 мин)" enabled={config.enabled} onToggle={(v) => update("enabled", v)} color="red">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-sm font-semibold mb-2">📖 Тема текста</label>
+                            <input type="text" value={config.textTopic} onChange={e => update("textTopic", e.target.value)} placeholder="Оставьте пустым — будет общая тема" className="w-full border rounded-xl px-4 py-2.5 text-sm bg-gray-50 focus:ring-2 focus:ring-red-400" />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-semibold mb-2">📏 Длина</label>
+                            <div className="grid grid-cols-3 gap-2">
+                                {["short","medium","long"].map(len => (
+                                    <button key={len} onClick={() => update("textLength", len)} className={`p-2 rounded-lg border-2 text-xs ${config.textLength === len ? "border-red-500 bg-red-50 text-red-700" : "border-gray-200"}`}>
+                                        {len === "short" ? "Короткий" : len === "medium" ? "Средний" : "Длинный"}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="mt-3 p-3 bg-red-50 rounded-xl text-xs text-red-700">Формат: инструкция → горизонтальная линия → информационный текст</div>
+                </TaskCard>
+            );
+        };
+
+        const Task2Section = ({ config, onChange }) => {
+            const update = (key, val) => onChange({ ...config, [key]: val });
+            const updateQuestion = (idx, val) => { const q = [...config.questions]; q[idx] = val; update("questions", q); };
+            return (
+                <TaskCard number={2} title="Вопросы по объявлению" description="4 вопроса по рекламе" enabled={config.enabled} onToggle={(v) => update("enabled", v)} color="amber">
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label className="block text-sm font-semibold">📢 Тип объявления</label><input type="text" value={config.advertisementType} onChange={e => update("advertisementType", e.target.value)} className="w-full border rounded-xl px-4 py-2" /></div>
+                            <div><label className="block text-sm font-semibold">📝 Тема объявления</label><input type="text" value={config.advertisementTopic} onChange={e => update("advertisementTopic", e.target.value)} className="w-full border rounded-xl px-4 py-2" /></div>
+                        </div>
+                        <div><label className="block text-sm font-semibold mb-2">❓ 4 вопроса</label>
+                            {config.questions.slice(0,4).map((q,i)=>(
+                                <div key={i} className="flex items-center gap-2 mt-2"><span className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 text-xs font-bold flex items-center justify-center">{i+1}</span><input type="text" value={q} onChange={e=>updateQuestion(i, e.target.value)} className="flex-1 border rounded-lg px-3 py-2 text-sm bg-gray-50" /></div>
+                            ))}
+                        </div>
+                    </div>
+                </TaskCard>
+            );
+        };
+
+        const Task3Section = ({ config, onChange, mainTopic }) => {
+            const update = (key, val) => onChange({ ...config, [key]: val });
+            const updateQuestion = (idx, val) => { const q = [...config.questions]; q[idx] = val; update("questions", q); };
+            return (
+                <TaskCard number={3} title="Интервью" description="5 вопросов интервьюера" enabled={config.enabled} onToggle={(v) => update("enabled", v)} color="orange">
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label className="block text-sm font-semibold">📺 Название канала</label><input type="text" value={config.channelName} onChange={e=>update("channelName", e.target.value)} className="w-full border rounded-xl px-4 py-2" /></div>
+                            <div><label className="block text-sm font-semibold">🎙️ Тема интервью</label><input type="text" value={config.interviewTopic} onChange={e=>update("interviewTopic", e.target.value)} placeholder={mainTopic} className="w-full border rounded-xl px-4 py-2" /></div>
+                        </div>
+                        <div><label className="block text-sm font-semibold mb-2">❓ 5 вопросов</label>
+                            {config.questions.slice(0,5).map((q,i)=>(
+                                <div key={i} className="flex items-center gap-2 mt-2"><span className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 text-xs font-bold flex items-center justify-center">{i+1}</span><input type="text" value={q} onChange={e=>updateQuestion(i, e.target.value)} className="flex-1 border rounded-lg px-3 py-2 text-sm bg-gray-50" /></div>
+                            ))}
+                        </div>
+                    </div>
+                </TaskCard>
+            );
+        };
+
+        const Task4Section = ({ config, onChange }) => {
+            const update = (key, val) => onChange({ ...config, [key]: val });
+            const updateBullet = (idx, val) => { const b = [...config.bulletPoints]; b[idx] = val; update("bulletPoints", b); };
+            return (
+                <TaskCard number={4} title="Сравнение двух фотографий" description="Голосовое сообщение, сравнение" enabled={config.enabled} onToggle={(v) => update("enabled", v)} color="red">
+                    <div className="space-y-4">
+                        <div><label className="block text-sm font-semibold">📁 Тема проекта</label><input type="text" value={config.projectTopic} onChange={e=>update("projectTopic", e.target.value)} className="w-full border rounded-xl px-4 py-2" /></div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label className="block text-sm font-semibold">📷 Фото 1 (описание)</label><textarea rows={2} value={config.photo1Description} onChange={e=>update("photo1Description", e.target.value)} className="w-full border rounded-xl px-4 py-2 resize-none" /></div>
+                            <div><label className="block text-sm font-semibold">📷 Фото 2 (описание)</label><textarea rows={2} value={config.photo2Description} onChange={e=>update("photo2Description", e.target.value)} className="w-full border rounded-xl px-4 py-2 resize-none" /></div>
+                        </div>
+                        <div><label className="block text-sm font-semibold mb-2">📋 Пункты плана (bullet points)</label>
+                            {config.bulletPoints.slice(0,4).map((b,i)=>(
+                                <div key={i} className="flex items-center gap-2 mt-2"><span className="w-2 h-2 rounded-full bg-red-400"></span><input type="text" value={b} onChange={e=>updateBullet(i, e.target.value)} className="flex-1 border rounded-lg px-3 py-2 text-sm bg-gray-50" /></div>
+                            ))}
+                        </div>
+                    </div>
+                </TaskCard>
+            );
+        };
+
+        const SectionCard = ({ title, subtitle, children }) => (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-50 bg-gray-50/50"><h2 className="font-bold text-gray-800">{title}</h2>{subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}</div>
+                <div className="p-6">{children}</div>
+            </div>
+        );
+
+        // ------------------- ГЛАВНЫЙ КОНСТРУКТОР -------------------
+        const PromptConstructor = ({ onGenerate }) => {
+            const defaultData = {
+                studentLevel: "B1", grade: "11", topic: "", vocabulary: "", grammar: "", additionalRequirements: "",
+                task1: { enabled: true, textTopic: "", textLength: "medium" },
+                task2: { enabled: true, advertisementType: "языковая школа", advertisementTopic: "", questions: ["","","",""] },
+                task3: { enabled: true, interviewTopic: "", channelName: "", questions: ["","","","",""] },
+                task4: { enabled: true, projectTopic: "", photo1Description: "", photo2Description: "", bulletPoints: ["","","",""] },
+                promptStyle: "detailed", imageStyle: "clean", language: "english"
+            };
+            const [formData, setFormData] = useState(defaultData);
+            const [activeTab, setActiveTab] = useState("general");
+
+            const updateField = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
+
+            const handleGenerate = () => {
+                if (!formData.topic.trim()) { alert("Пожалуйста, укажите тему!"); return; }
+                const promptText = generatePrompt(formData);
+                onGenerate(formData, promptText);
+            };
+
+            return (
+                <div className="min-h-screen">
+                    <div className="bg-gradient-to-r from-red-700 via-orange-600 to-amber-700 text-white shadow-xl">
+                        <div className="max-w-5xl mx-auto px-4 py-6">
+                            <div className="flex items-center gap-4">
+                                <div className="bg-white/20 rounded-2xl p-3"><span className="text-3xl">🇬🇧</span></div>
+                                <div><h1 className="text-2xl font-bold">Конструктор промптов для ЕГЭ (устная часть)</h1><p className="text-orange-200 text-sm">Генерация рабочего листа • Английский язык</p></div>
+                            </div>
+                            <div className="mt-5 flex gap-2">
+                                {["general","tasks","style"].map(tab => (
+                                    <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${activeTab === tab ? "bg-white text-red-700 shadow-lg" : "bg-white/15 text-white hover:bg-white/25"}`}>
+                                        {tab === "general" ? "🌍 Общее" : tab === "tasks" ? "📝 Задания" : "🎨 Стиль"}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="max-w-5xl mx-auto px-4 py-8">
+                        {activeTab === "general" && (
+                            <div className="space-y-6">
+                                <SectionCard title="📚 Параметры" subtitle="Тема, уровень, лексика">
+                                    <div className="grid md:grid-cols-2 gap-5">
+                                        <div><label className="block text-sm font-semibold">🎯 Тема *</label><input type="text" value={formData.topic} onChange={e=>updateField("topic", e.target.value)} placeholder="Friendship, Technology, Ecology..." className="w-full border rounded-xl px-4 py-3 bg-gray-50" />
+                                            <div className="flex flex-wrap gap-1 mt-2">{[ "Friendship", "Healthy Lifestyle", "Technology", "Environment", "Travel" ].map(t=> <button key={t} onClick={()=>updateField("topic", t)} className={`text-xs px-2 py-1 rounded-full border ${formData.topic===t ? "bg-red-600 text-white border-red-600" : "bg-white"}`}>{t}</button>)}</div>
+                                        </div>
+                                        <div><label className="block text-sm font-semibold">🎓 Класс</label><select value={formData.grade} onChange={e=>updateField("grade", e.target.value)} className="w-full border rounded-xl px-4 py-3 bg-gray-50"><option>10</option><option>11</option></select></div>
+                                        <div><label className="block text-sm font-semibold">📊 Уровень</label><div className="grid grid-cols-4 gap-2">{["A1","A2","B1","B2"].map(lvl=><button key={lvl} onClick={()=>updateField("studentLevel", lvl)} className={`py-2 rounded-xl border-2 ${formData.studentLevel===lvl ? "bg-red-600 border-red-600 text-white" : "border-gray-200"}`}>{lvl}</button>)}</div></div>
+                                    </div>
+                                    <div className="mt-4"><label className="block text-sm font-semibold">💬 Лексика (через запятую)</label><textarea rows={2} value={formData.vocabulary} onChange={e=>updateField("vocabulary", e.target.value)} className="w-full border rounded-xl px-4 py-2 bg-gray-50" /></div>
+                                    <div className="mt-3"><label className="block text-sm font-semibold">🔤 Грамматика</label><textarea rows={2} value={formData.grammar} onChange={e=>updateField("grammar", e.target.value)} className="w-full border rounded-xl px-4 py-2 bg-gray-50" /></div>
+                                    <div className="mt-3"><label className="block text-sm font-semibold">✏️ Дополнительные пожелания</label><textarea rows={2} value={formData.additionalRequirements} onChange={e=>updateField("additionalRequirements", e.target.value)} className="w-full border rounded-xl px-4 py-2 bg-gray-50" /></div>
+                                </SectionCard>
+                                <div className="flex justify-end"><button onClick={()=>setActiveTab("tasks")} className="bg-red-600 text-white px-6 py-3 rounded-xl font-semibold">Далее: Задания →</button></div>
+                            </div>
+                        )}
+                        {activeTab === "tasks" && (
+                            <div className="space-y-6">
+                                <Task1Section config={formData.task1} onChange={c=>updateField("task1", c)} />
+                                <Task2Section config={formData.task2} onChange={c=>updateField("task2", c)} />
+                                <Task3Section config={formData.task3} onChange={c=>updateField("task3", c)} mainTopic={formData.topic} />
+                                <Task4Section config={formData.task4} onChange={c=>updateField("task4", c)} />
+                                <div className="flex justify-between"><button onClick={()=>setActiveTab("general")} className="border border-gray-300 px-6 py-3 rounded-xl">← Назад</button><button onClick={()=>setActiveTab("style")} className="bg-red-600 text-white px-6 py-3 rounded-xl">Далее: Стиль →</button></div>
+                            </div>
+                        )}
+                        {activeTab === "style" && (
+                            <div className="space-y-6">
+                                <SectionCard title="🎨 Настройка промпта" subtitle="Стиль инструкций и дизайн листа">
+                                    <div><label className="block text-sm font-semibold mb-2">📝 Стиль описания</label><div className="grid grid-cols-3 gap-3">{["detailed","concise","structured"].map(s=> <button key={s} onClick={()=>updateField("promptStyle", s)} className={`p-3 rounded-xl border-2 ${formData.promptStyle===s ? "border-red-500 bg-red-50" : "border-gray-200"}`}>{s==="detailed" ? "Подробный" : s==="concise" ? "Краткий" : "Структурированный"}</button>)}</div></div>
+                                    <div className="mt-5"><label className="block text-sm font-semibold mb-2">🖼️ Оформление листа</label><div className="grid grid-cols-3 gap-3">{["clean","colorful","minimalist"].map(st=> <button key={st} onClick={()=>updateField("imageStyle", st)} className={`p-3 rounded-xl border-2 ${formData.imageStyle===st ? "border-red-500 bg-red-50" : "border-gray-200"}`}>{st==="clean" ? "Чистый (официальный)" : st==="colorful" ? "Яркий (красно-бежевый)" : "Минимализм"}</button>)}</div></div>
+                                </SectionCard>
+                                <div className="flex justify-between"><button onClick={()=>setActiveTab("tasks")} className="border px-6 py-3 rounded-xl">← Задания</button><button onClick={handleGenerate} className="bg-gradient-to-r from-red-700 to-orange-600 text-white px-8 py-3 rounded-xl font-bold shadow-md">✨ Сгенерировать промпт</button></div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // ------------------- СТРАНИЦА С РЕЗУЛЬТАТОМ -------------------
+        const GeneratedPrompt = ({ prompt, formData, onBack }) => {
+            const [copied, setCopied] = useState(false);
+            const [activeTab, setActiveTab] = useState("prompt");
+            const copyToClip = () => { navigator.clipboard.writeText(prompt); setCopied(true); setTimeout(()=>setCopied(false), 2000); };
+            const tasksEnabled = [formData.task1.enabled, formData.task2.enabled, formData.task3.enabled, formData.task4.enabled].filter(Boolean).length;
+            return (
+                <div className="min-h-screen">
+                    <div className="bg-gradient-to-r from-red-700 via-orange-600 to-amber-700 text-white shadow-xl px-4 py-5 flex flex-wrap justify-between items-center">
+                        <button onClick={onBack} className="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl">← Редактировать</button>
+                        <div className="text-center"><h1 className="text-xl font-bold">✨ Промпт для ЕГЭ готов</h1><p className="text-orange-200 text-xs">Тема: {formData.topic} | Заданий включено: {tasksEnabled}/4</p></div>
+                        <div className="w-20"></div>
+                    </div>
+                    <div className="max-w-5xl mx-auto px-4 py-6">
+                        <div className="flex gap-3 border-b border-gray-200 pb-2 mb-5">
+                            {["prompt","tips","tools"].map(tab=> <button key={tab} onClick={()=>setActiveTab(tab)} className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${activeTab===tab ? "bg-red-600 text-white" : "bg-gray-100 text-gray-700"}`}>{tab==="prompt" ? "📋 Промпт" : tab==="tips" ? "💡 Советы" : "🛠️ Инструменты"}</button>)}
+                        </div>
+                        {activeTab === "prompt" && (
+                            <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
+                                <div className="px-5 py-3 bg-gray-50 border-b flex justify-between items-center"><span className="font-semibold">Скопируйте текст и вставьте в нейросеть</span><button onClick={copyToClip} className={`px-4 py-1.5 rounded-lg text-sm font-medium ${copied ? "bg-green-500 text-white" : "bg-red-600 text-white"}`}>{copied ? "✓ Скопировано!" : "📋 Копировать"}</button></div>
+                                <pre className="p-5 text-sm text-gray-800 bg-white max-h-[550px] overflow-y-auto font-mono leading-relaxed">{prompt}</pre>
+                            </div>
+                        )}
+                        {activeTab === "tips" && (
+                            <div className="bg-white rounded-2xl p-6 border space-y-4">
+                                <h2 className="font-bold text-lg text-red-800">💡 Рекомендации по генерации</h2>
+                                <ul className="list-disc pl-5 space-y-2 text-gray-700">
+                                    <li>Midjourney: добавьте в конце <code className="bg-gray-100 px-1">--ar 3:4 --style raw</code></li>
+                                    <li>DALL·E 3 (ChatGPT Plus): попросите “сделай текст чётким, как в официальном экзаменационном бланке”</li>
+                                    <li>Если нейросеть плохо воспроизводит текст, используйте результат как основу и доработайте в Canva/Photoshop</li>
+                                    <li>Для получения A4 с высоким разрешением запрашивайте 2480×3508 px</li>
+                                </ul>
+                            </div>
+                        )}
+                        {activeTab === "tools" && (
+                            <div className="bg-white rounded-2xl p-6 border">
+                                <h2 className="font-bold text-lg mb-3">🛠️ Где использовать промпт</h2>
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                    {["Midjourney", "DALL·E 3 (ChatGPT)", "Adobe Firefly", "Bing Image Creator", "Stable Diffusion", "Kandinsky"].map(tool=>(
+                                        <div key={tool} className="p-3 bg-gray-50 rounded-xl text-center text-sm font-medium border border-gray-200">{tool}</div>
+                                    ))}
+                                </div>
+                                <p className="text-xs text-gray-500 mt-4">Перейдите на сайт нужного сервиса, вставьте промпт и сгенерируйте изображение.</p>
+                            </div>
+                        )}
+                        <div className="mt-6 text-center"><button onClick={copyToClip} className="bg-gradient-to-r from-red-700 to-orange-600 text-white px-8 py-3 rounded-xl font-bold shadow-md">📋 Скопировать промпт</button></div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ------------------- ГЛАВНЫЙ APP -------------------
+        const App = () => {
+            const [generated, setGenerated] = useState(null);
+            const [lastFormData, setLastFormData] = useState(null);
+            const handleGenerate = (data, prompt) => { setLastFormData(data); setGenerated(prompt); };
+            if (generated && lastFormData) return <GeneratedPrompt prompt={generated} formData={lastFormData} onBack={() => setGenerated(null)} />;
+            return <PromptConstructor onGenerate={handleGenerate} />;
+        };
+
+        ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+</body>
+</html>
